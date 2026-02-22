@@ -5,28 +5,35 @@ const contentRecordSchema = new mongoose.Schema({
     type: String,
     required: true
   },
-  // 🌟 修改1：替换类型枚举值（宠物/环境/厕所）
+  // 🌟 保留原有逻辑：仅枚举宠物/环境/厕所，无任何改动
   type: {
     type: String,
     required: true,
-    enum: ['宠物', '环境', '厕所'] // 替换原有「生活/工作/学习/旅行/其他」
+    enum: ['宠物', '环境', '厕所'] // 完全保留你的原始枚举值
   },
-  description: { // 原有的「说明文字」保留
+  // 🌟 新增：仅宠物类型使用的子类型（环境/厕所默认空字符串，无影响）
+  subType: {
+    type: String,
+    default: '', // 环境/厕所不传该字段时，自动存空字符串
+    trim: true,
+    // 可选：限制子类型取值（仅宠物场景用，不影响环境/厕所）
+    enum: ['', 'wantAdopt', 'beAdopted'] 
+  },
+  description: { // 完全保留原有字段
     type: String,
     required: true,
     trim: true
   },
-  // 🌟 修改2：新增「备注」字段（可选，默认空字符串）
-  remark: {
+  remark: { // 完全保留原有字段
     type: String,
     default: '',
     trim: true
   },
-  imageUrl: {
+  imageUrl: { // 完全保留原有字段
     type: String,
     default: ''
   },
-  createTime: {
+  createTime: { // 完全保留原有字段
     type: Date,
     default: Date.now
   }

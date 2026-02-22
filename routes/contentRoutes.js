@@ -28,21 +28,25 @@ router.post('/upload-image', async (req, res) => {
   }
 });
 
-// 2. 提交内容记录（逻辑不变，保留）
+// 2. 提交内容记录（新增subType字段，兼容原有逻辑）
 router.post('/records', async (req, res) => {
   try {
-    const { userId, type, description, imageUrl, remark } = req.body;
+    // 🌟 新增subType字段（宠物场景的子类型：wantAdopt/beAdopted）
+    const { userId, type, subType, description, imageUrl, remark } = req.body;
+    
+    // 核心校验：userId/type/description仍为必填（兼容环境/厕所场景）
     if (!userId || !type || !description) {
       return res.status(400).json({
         success: false,
-        message: '用户ID、类型、说明文字为必填项'
+        message: '用户ID、核心类型（宠物/环境/厕所）、说明文字为必填项'
       });
     }
 
     const record = new ContentRecord({
       userId,
-      type,
-      description,
+      type, // 核心类型：宠物/环境/厕所（fixedType）
+      subType: subType || '', // 子类型：wantAdopt/beAdopted（仅宠物场景用）
+      description, // 宠物场景：用-拼接的表单数据；环境/厕所：原有描述
       remark: remark || '',
       imageUrl: imageUrl || ''
     });
@@ -65,9 +69,19 @@ router.post('/records', async (req, res) => {
 router.get('/records/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
-    const { type } = req.query;
+    const { type, subType } = req.query; // 🌟 新增subType筛选
     let query = { userId };
+    
+    // 核心类型筛选（宠物/环境/厕所）
     if (type) query.type = type;
+    // 子类型筛选（仅宠物场景：wantAdopt/beAdopted）
+    if (subType) {
+      if (subType.includes(',')) {
+        query.subType = { $in: subType.split(',') }; // 支持多子类型筛选
+      } else {
+        query.subType = subType;
+      }
+    }
 
     const records = await ContentRecord.find(query).sort({ createTime: -1 });
     res.status(200).json({
@@ -83,16 +97,28 @@ router.get('/records/:userId', async (req, res) => {
   }
 });
 
-// 4. 获取指定类型的所有用户记录（优化版，适配你的需求）
-// 调用示例：GET /api/content/records?type=宠物 → 返回所有用户的「宠物」类型记录
+// 4. 获取指定类型的所有用户记录（优化版，支持subType筛选）
+// 调用示例1：GET /api/content/records?type=宠物 → 所有用户的宠物类型记录
+// 调用示例2：GET /api/content/records?type=宠物&subType=wantAdopt → 所有用户的宠物-想领养记录
+// 调用示例3：GET /api/content/records?type=宠物&subType=wantAdopt,beAdopted → 所有用户的宠物领养相关记录
 router.get('/records', async (req, res) => {
   try {
-    const { type } = req.query;
+    const { type, subType } = req.query;
     let query = {};
     
-    // 核心：如果传了type，只筛选该类型的所有用户记录；否则返回所有记录（慎用）
+    // 核心：筛选固定类型（宠物/环境/厕所）
     if (type) {
       query.type = type;
+    }
+
+    // 🌟 新增：筛选子类型（仅宠物场景用）
+    if (subType) {
+      // 支持多子类型（如 wantAdopt,beAdopted）
+      if (subType.includes(',')) {
+        query.subType = { $in: subType.split(',') };
+      } else {
+        query.subType = subType;
+      }
     }
 
     // 查询并按创建时间倒序（最新的在前）
